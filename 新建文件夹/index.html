@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星愿选课 · 课程口碑墙</title>
+  <!-- ECharts：雷达图；html2canvas：导出画像图片 -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ===== 背景层：月亮 + 星星（固定，不随内容滚动） ===== -->
+  <div class="sky" aria-hidden="true">
+    <div class="moon"></div>
+    <div class="stars"></div>
+    <div class="stars stars-2"></div>
+    <div class="stars stars-3"></div>
+  </div>
+
+  <div class="page">
+    <!-- ===== 1. 头部 ===== -->
+    <header class="header">
+      <div class="brand-row">
+        <h1 class="logo"><span class="logo-star">★</span>星愿选课</h1>
+        <div class="user-zone">
+          <div class="star-count" title="发布评价 +1，评价被送星 +1">
+            <span class="star-icon">★</span>
+            <span id="totalStars">0</span>
+          </div>
+          <div id="badges" class="badges"><!-- 称号徽章 --></div>
+        </div>
+      </div>
+      <p class="slogan">选课前的大众点评 · 搜一搜，再决定选不选</p>
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input id="searchInput" type="text" placeholder="输入课程名或老师名，例如「高等数学」「王老师」" autocomplete="off" />
+      </div>
+    </header>
+
+    <main>
+      <!-- ===== 2. 评价列表 ===== -->
+      <section class="card">
+        <div class="section-head">
+          <h2>课程口碑</h2>
+          <div class="toolbar">
+            <label for="sortSelect" class="sort-label">排序</label>
+            <select id="sortSelect">
+              <option value="score">按总分</option>
+              <option value="reviews">按评价数</option>
+              <option value="stars">按星星数</option>
+            </select>
+            <button id="openReviewBtn" class="btn btn-primary">✍️ 我要评价</button>
+          </div>
+        </div>
+        <div id="courseList" class="course-list"></div>
+      </section>
+
+      <!-- ===== 3. 使用说明 ===== -->
+      <section class="how">
+        <p class="how-slogan">搜一搜 · 评一评 · 看一看</p>
+        <div class="how-grid">
+          <div class="how-card">
+            <div class="how-emoji">🔍</div>
+            <h3>搜一搜</h3>
+            <p>输入课程名或老师名，立刻看到学长学姐的真实评价。</p>
+          </div>
+          <div class="how-card">
+            <div class="how-emoji">✍️</div>
+            <h3>评一评</h3>
+            <p>四个维度打分 + 一句话短评，匿名发布，立得 1 颗星。</p>
+          </div>
+          <div class="how-card">
+            <div class="how-emoji">📡</div>
+            <h3>看一看</h3>
+            <p>老师画像雷达图一目了然，还能保存图片发到群里。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 4. 待补充老师（许愿墙） ===== -->
+      <section class="card">
+        <div class="section-head">
+          <h2>🕯️ 待补充老师</h2>
+          <button id="clearDemoBtn" class="btn btn-ghost btn-sm">清空示例数据</button>
+        </div>
+        <p class="wish-tip">这些课被搜过，但还没有人评价。<b>帮大家补一条，得 1 颗星</b>；也可以用 1 颗星投喂，表示「我也想知道」。</p>
+        <div id="wishList" class="wish-list"></div>
+      </section>
+    </main>
+
+    <!-- ===== 5. 底部 ===== -->
+    <footer class="footer">
+      星星为本地积分，存在本机（localStorage），换设备不保留 · 星愿选课 © 2025
+    </footer>
+  </div>
+
+  <!-- ===== 评价表单弹层 ===== -->
+  <div id="reviewModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-mask" data-close="reviewModal"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>✍️ 我要评价</h2>
+        <button class="modal-close" data-close="reviewModal" aria-label="关闭">✕</button>
+      </div>
+      <form id="reviewForm" novalidate>
+        <div class="field-row">
+          <div class="field">
+            <label>课程名 <em>*</em></label>
+            <input id="courseNameInput" type="text" maxlength="30" placeholder="如：高等数学" required />
+          </div>
+          <div class="field">
+            <label>老师名 <em>*</em></label>
+            <input id="teacherNameInput" type="text" maxlength="20" placeholder="如：王老师" required />
+          </div>
+        </div>
+
+        <!-- 4 个维度打分 -->
+        <div class="rate-group" id="rateGroup">
+          <div class="rate-item" data-key="scoreGiving" data-label="给分高低">
+            <span class="rate-label">给分高低</span>
+            <div class="rate-stars"></div>
+            <span class="rate-val">0</span>
+          </div>
+          <div class="rate-item" data-key="scoreHomework" data-label="作业多少">
+            <span class="rate-label">作业多少</span>
+            <div class="rate-stars"></div>
+            <span class="rate-val">0</span>
+          </div>
+          <div class="rate-item" data-key="scoreAttendance" data-label="点名松紧">
+            <span class="rate-label">点名松紧</span>
+            <div class="rate-stars"></div>
+            <span class="rate-val">0</span>
+          </div>
+          <div class="rate-item" data-key="scoreTeaching" data-label="讲课质量">
+            <span class="rate-label">讲课质量</span>
+            <div class="rate-stars"></div>
+            <span class="rate-val">0</span>
+          </div>
+        </div>
+        <p class="rate-hint">打分说明：星星越多代表越好 —— 给分越高 ★ 越多、作业越少 ★ 越多、点名越松 ★ 越多、讲得越好 ★ 越多。</p>
+
+        <div class="field">
+          <label>一句话短评 <span class="opt">（可选，限 50 字）</span></label>
+          <textarea id="commentInput" maxlength="50" rows="2" placeholder="比如：给分超好，期末画重点，强推！"></textarea>
+          <span class="char-count"><span id="charNow">0</span>/50</span>
+        </div>
+
+        <!-- 算术验证码 -->
+        <div class="captcha">
+          <label>人机验证：<b id="captchaQuestion">3 + 5 = ?</b></label>
+          <input id="captchaInput" type="number" inputmode="numeric" placeholder="答案" />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="submitReviewBtn">匿名发布（发布得 ★1）</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== 课程详情弹层（雷达图 + 短评） ===== -->
+  <div id="detailModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-mask" data-close="detailModal"></div>
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2 id="detailTitle">课程画像</h2>
+        <button class="modal-close" data-close="detailModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="detail-body">
+        <div class="radar-zone" id="radarZone">
+          <div id="radarChart" class="radar-chart"></div>
+          <div id="radarSummary" class="radar-summary"></div>
+        </div>
+        <div class="detail-reviews">
+          <h3>同学们这样说</h3>
+          <div id="detailReviewList" class="review-list"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="saveRadarBtn" class="btn btn-gold">📷 保存画像图片</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻提示 -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
